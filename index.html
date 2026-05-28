@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AFL Guess">
+<meta name="theme-color" content="#0a0f1e">
+<title>AFL Player Guess</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0f1e; --surface: #131929; --surface2: #1c2540;
+    --border: rgba(255,255,255,0.08); --text: #f0f4ff; --muted: rgba(240,244,255,0.5);
+    --accent: #f5a623; --green: #3ecf6e; --red: #f05252; --blue: #4a9eff;
+    --green-bg: rgba(62,207,110,0.12); --red-bg: rgba(240,82,82,0.12); --blue-bg: rgba(74,158,255,0.12);
+    --radius: 14px; --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Barlow', sans-serif; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; min-height: 100vh; min-height: -webkit-fill-available; }
+
+  .diff-screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1.5rem; text-align: center; }
+  .diff-screen .logo { font-size: 52px; margin-bottom: 16px; }
+  .diff-screen h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 30px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); margin-bottom: 6px; }
+  .diff-screen p { font-size: 13px; color: var(--muted); margin-bottom: 32px; }
+  .diff-cards { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 340px; }
+  .diff-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; -webkit-appearance: none; color: var(--text); font-family: 'Barlow', sans-serif; width: 100%; }
+  .diff-card:active { background: var(--surface2); transform: scale(0.98); }
+  .diff-card.easy { border-left: 4px solid var(--green); }
+  .diff-card.hard { border-left: 4px solid var(--red); }
+  .diff-card-title { font-family: 'Barlow Condensed', sans-serif; font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 4px; }
+  .diff-card.easy .diff-card-title { color: var(--green); }
+  .diff-card.hard .diff-card-title { color: var(--red); }
+  .diff-card-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  .app-header { background: var(--surface); border-bottom: 1px solid var(--border); padding: env(safe-area-inset-top, 12px) 16px 12px; text-align: center; flex-shrink: 0; display: none; }
+  .app-header h1 { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+  .app-header p { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .diff-badge { display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; padding: 2px 8px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+  .diff-badge.easy { background: var(--green-bg); color: var(--green); }
+  .diff-badge.hard { background: var(--red-bg); color: var(--red); }
+
+  .score-bar { display: none; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .score-cell { flex: 1; text-align: center; padding: 10px 8px; border-right: 1px solid var(--border); }
+  .score-cell:last-child { border-right: none; }
+  .score-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2px; }
+  .score-val { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; color: var(--text); }
+  .score-val.accent { color: var(--accent); }
+
+  .main { flex: 1; overflow-y: auto; padding: 14px 14px env(safe-area-inset-bottom, 14px); -webkit-overflow-scrolling: touch; display: none; }
+
+  .round-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 12px; }
+  .colour-strip { height: 6px; display: flex; }
+  .colour-strip span { flex: 1; }
+
+  .player-visual { display: flex; align-items: center; justify-content: center; gap: 20px; padding: 20px 16px 12px; }
+  .photo-wrap { width: 100px; height: 120px; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface2); display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); flex-shrink: 0; }
+  .photo-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  .photo-loading { font-size: 11px; color: var(--muted); }
+  .photo-fallback { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .photo-fallback span { font-size: 10px; color: var(--muted); }
+
+  .clues { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px 14px 14px; }
+  .clue { background: var(--surface2); border-radius: var(--radius-sm); padding: 10px 12px; border: 1px solid var(--border); }
+  .clue.team-clue { border-left: 4px solid; }
+  .clue-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 3px; }
+  .clue-val { font-family: 'Barlow Condensed', sans-serif; font-size: 17px; font-weight: 600; color: var(--text); }
+  .clue-val.hidden { color: var(--surface2); background: var(--surface2); border-radius: 4px; user-select: none; }
+
+  .options { display: grid; gap: 8px; margin-bottom: 12px; }
+  .opt-btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 13px 10px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--text); text-align: left; font-family: 'Barlow', sans-serif; transition: background 0.1s; -webkit-appearance: none; line-height: 1.3; width: 100%; }
+  .opt-btn:active:not(:disabled) { background: var(--surface2); transform: scale(0.98); }
+  .opt-btn.correct { background: var(--green-bg); border-color: var(--green); color: var(--green); font-weight: 600; }
+  .opt-btn.wrong { background: var(--red-bg); border-color: var(--red); color: var(--red); }
+  .opt-btn:disabled { cursor: default; }
+
+  .result-msg { text-align: center; font-size: 15px; font-weight: 600; min-height: 22px; margin-bottom: 10px; font-family: 'Barlow Condensed', sans-serif; letter-spacing: 0.02em; }
+  .result-msg.correct { color: var(--green); }
+  .result-msg.wrong { color: var(--red); }
+
+  .stats-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  .stats-panel-title { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 10px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-item { background: var(--surface2); border-radius: var(--radius-sm); padding: 8px 10px; text-align: center; }
+  .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); margin-bottom: 3px; }
+  .stat-val { font-family: 'Barlow Condensed', sans-serif; font-size: 16px; font-weight: 700; color: var(--text); }
+  .stat-val.highlight { color: var(--accent); }
+  .stat-bio { font-size: 12px; color: var(--muted); line-height: 1.5; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+
+  .next-btn { width: 100%; padding: 15px; border-radius: var(--radius-sm); border: 1px solid rgba(245,166,35,0.4); background: rgba(245,166,35,0.1); font-size: 16px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; color: var(--accent); -webkit-appearance: none; margin-bottom: 8px; }
+  .next-btn:active { background: rgba(245,166,35,0.2); transform: scale(0.99); }
+
+  .gameover { text-align: center; padding: 2rem 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; }
+  .gameover .trophy { font-size: 48px; margin-bottom: 12px; }
+  .gameover h2 { font-family: 'Barlow Condensed', sans-serif; font-size: 28px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent); margin-bottom: 8px; }
+  .gameover .final-score { font-size: 48px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; color: var(--text); margin-bottom: 4px; }
+  .gameover > p { color: var(--muted); font-size: 14px; margin-bottom: 1.5rem; }
+  .gameover-btns { display: flex; flex-direction: column; gap: 10px; }
+  .restart-btn { padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--accent); font-size: 16px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; color: #0a0f1e; -webkit-appearance: none; width: 100%; }
+  .restart-btn:active { opacity: 0.85; transform: scale(0.98); }
+  .share-btn { padding: 14px; border-radius: var(--radius-sm); border: 1px solid var(--blue); background: var(--blue-bg); font-size: 16px; font-weight: 700; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; color: var(--blue); -webkit-appearance: none; width: 100%; }
+  .share-btn:active { opacity: 0.85; transform: scale(0.98); }
+  .change-diff-btn { padding: 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: transparent; font-size: 14px; font-weight: 600; font-family: 'Barlow Condensed', sans-serif; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; color: var(--muted); -webkit-appearance: none; width: 100%; }
+
+  .round-history { margin-bottom: 20px; }
+  .history-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  .history-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 6px; font-size: 12px; }
+  .history-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .history-dot.correct { background: var(--green); }
+  .history-dot.wrong { background: var(--red); }
+  .history-name { flex: 1; font-weight: 600; }
+  .history-team { color: var(--muted); font-size: 11px; }
+  .history-pts { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; color: var(--accent); }
+
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(60px); background: var(--green); color: #0a0f1e; font-weight: 700; font-size: 13px; padding: 10px 20px; border-radius: 20px; transition: transform 0.3s ease; z-index: 999; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  .loading-screen { text-align: center; padding: 4rem 2rem; color: var(--muted); font-size: 14px; }
+  .loading-screen .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="diff-screen" id="diff-screen">
+  <div class="logo">🏉</div>
+  <h1>AFL Player Guess</h1>
+  <p>Spot the colours · name the player</p>
+  <div class="diff-cards">
+    <button class="diff-card easy" onclick="startGame('easy')">
+      <div class="diff-card-title">🟢 Easy</div>
+      <div class="diff-card-desc">4 clues shown: Club, Position, Home State, Career Games.<br>Pick from 4 options. +10pts per correct answer.</div>
+    </button>
+    <button class="diff-card hard" onclick="startGame('hard')">
+      <div class="diff-card-title">🔴 Hard</div>
+      <div class="diff-card-desc">Only 2 clues: Position & Career Games. Club is hidden.<br>Pick from 6 options. +15pts per correct answer.</div>
+    </button>
+  </div>
+</div>
+
+<div class="app-header" id="app-header">
+  <h1>🏉 AFL Player Guess <span class="diff-badge" id="diff-badge"></span></h1>
+  <p>Spot the colours · name the player</p>
+</div>
+
+<div class="score-bar" id="score-bar">
+  <div class="score-cell"><div class="score-label">Score</div><div class="score-val accent" id="score">0</div></div>
+  <div class="score-cell"><div class="score-label">Streak</div><div class="score-val" id="streak">0</div></div>
+  <div class="score-cell"><div class="score-label">Round</div><div class="score-val" id="round-num">1/10</div></div>
+</div>
+
+<div class="main" id="main">
+  <div class="loading-screen"><div class="spinner"></div>Loading players…</div>
+</div>
+
+<div class="toast" id="toast">📋 Copied to clipboard!</div>
+
+<script>
+const TEAMS = {
+  "Adelaide Crows":      { c1:"#002B5C", c2:"#E21937", c3:"#FFB81C" },
+  "Brisbane Lions":      { c1:"#7B0046", c2:"#FBBA00", c3:"#003087" },
+  "Carlton Blues":       { c1:"#0E1E5B", c2:"#FFFFFF", c3:"#0E1E5B" },
+  "Collingwood Magpies": { c1:"#000000", c2:"#CCCCCC", c3:"#888888" },
+  "Essendon Bombers":    { c1:"#CC0000", c2:"#333333", c3:"#CC0000" },
+  "Fremantle Dockers":   { c1:"#2C1654", c2:"#DDDDDD", c3:"#E5261D" },
+  "Geelong Cats":        { c1:"#001F5B", c2:"#DDDDDD", c3:"#001F5B" },
+  "Gold Coast Suns":     { c1:"#E8222A", c2:"#FBBA00", c3:"#002B5C" },
+  "GWS Giants":          { c1:"#F47B20", c2:"#808285", c3:"#FFFFFF" },
+  "Hawthorn Hawks":      { c1:"#4D2004", c2:"#FFC60A", c3:"#4D2004" },
+  "Melbourne Demons":    { c1:"#CC2031", c2:"#003087", c3:"#CC2031" },
+  "North Melbourne":     { c1:"#003087", c2:"#FFFFFF", c3:"#003087" },
+  "Port Adelaide Power": { c1:"#008AAB", c2:"#333333", c3:"#FFFFFF" },
+  "Richmond Tigers":     { c1:"#FFD200", c2:"#333333", c3:"#FFD200" },
+  "St Kilda Saints":     { c1:"#ED0F05", c2:"#333333", c3:"#FFFFFF" },
+  "Sydney Swans":        { c1:"#E2001A", c2:"#FFFFFF", c3:"#E2001A" },
+  "West Coast Eagles":   { c1:"#003087", c2:"#F2A900", c3:"#003087" },
+  "Western Bulldogs":    { c1:"#0039A6", c2:"#CC2031", c3:"#FFFFFF" },
+};
+
+const PLAYERS = [
+  // Geelong
+  { name:"Patrick Dangerfield", wiki:"Patrick_Dangerfield", team:"Geelong Cats", pos:"Midfielder", games:358, state:"VIC", draftyear:2007, bio:"Brownlow medallist & All-Australian captain, recruited from Adelaide." },
+  { name:"Joel Selwood", wiki:"Joel_Selwood", team:"Geelong Cats", pos:"Midfielder", games:355, state:"VIC", draftyear:2006, bio:"Four-time premiership player and former Cats captain, now retired." },
+  { name:"Gary Ablett Jr", wiki:"Gary_Ablett_Jr.", team:"Geelong Cats", pos:"Midfielder", games:375, state:"VIC", draftyear:2001, bio:"Two-time Brownlow medallist, widely regarded the greatest of his era." },
+  { name:"Tom Hawkins", wiki:"Tom_Hawkins_(footballer)", team:"Geelong Cats", pos:"Forward", games:330, state:"VIC", draftyear:2007, bio:"Geelong long-serving full-forward, three-time premiership player." },
+  { name:"Jeremy Cameron", wiki:"Jeremy_Cameron_(footballer)", team:"Geelong Cats", pos:"Forward", games:220, state:"NSW", draftyear:2011, bio:"Coleman Medal winner recruited from GWS, key to Geelong's 2022 flag." },
+  { name:"Mark Blicavs", wiki:"Mark_Blicavs", team:"Geelong Cats", pos:"Ruck", games:210, state:"VIC", draftyear:2012, bio:"Elite endurance athlete who converted from steeplechase running to AFL." },
+  // Richmond
+  { name:"Dustin Martin", wiki:"Dustin_Martin", team:"Richmond Tigers", pos:"Midfielder", games:301, state:"VIC", draftyear:2009, bio:"Three-time Norm Smith medallist and defining player of Richmond's dynasty." },
+  { name:"Trent Cotchin", wiki:"Trent_Cotchin", team:"Richmond Tigers", pos:"Midfielder", games:280, state:"VIC", draftyear:2007, bio:"Long-serving Tigers captain who led Richmond to three premierships." },
+  { name:"Alex Rance", wiki:"Alex_Rance", team:"Richmond Tigers", pos:"Defender", games:165, state:"QLD", draftyear:2007, bio:"Elite key defender who shocked football by retiring at his peak in 2019." },
+  { name:"Jack Riewoldt", wiki:"Jack_Riewoldt", team:"Richmond Tigers", pos:"Forward", games:330, state:"TAS", draftyear:2006, bio:"Richmond's all-time leading goalkicker and three-time premiership player." },
+  { name:"Dion Prestia", wiki:"Dion_Prestia", team:"Richmond Tigers", pos:"Midfielder", games:215, state:"WA", draftyear:2010, bio:"Recruited from Gold Coast, key inside midfielder in Richmond's dynasty." },
+  // Collingwood
+  { name:"Scott Pendlebury", wiki:"Scott_Pendlebury", team:"Collingwood Magpies", pos:"Midfielder", games:399, state:"NSW", draftyear:2005, bio:"One of the most decorated Collingwood players of the modern era." },
+  { name:"Nick Daicos", wiki:"Nick_Daicos", team:"Collingwood Magpies", pos:"Midfielder", games:75, state:"VIC", draftyear:2021, bio:"Son of Peter Daicos, burst onto scene to win the 2022 Rising Star." },
+  { name:"Jordan De Goey", wiki:"Jordan_De_Goey", team:"Collingwood Magpies", pos:"Forward", games:175, state:"VIC", draftyear:2014, bio:"Explosive forward-midfielder and key figure in Collingwood's 2023 flag." },
+  { name:"Darcy Moore", wiki:"Darcy_Moore", team:"Collingwood Magpies", pos:"Defender", games:145, state:"VIC", draftyear:2015, bio:"Son of Peter Moore, elite key defender best afield in the 2023 GF." },
+  { name:"Steele Sidebottom", wiki:"Steele_Sidebottom", team:"Collingwood Magpies", pos:"Midfielder", games:275, state:"VIC", draftyear:2008, bio:"Durable midfielder and six-time Collingwood best-and-fairest winner." },
+  // Western Bulldogs
+  { name:"Marcus Bontempelli", wiki:"Marcus_Bontempelli", team:"Western Bulldogs", pos:"Midfielder", games:230, state:"VIC", draftyear:2013, bio:"Bulldogs captain and 2021 Brownlow medallist, one of the game's elite." },
+  { name:"Lachie Hunter", wiki:"Lachie_Hunter", team:"Western Bulldogs", pos:"Midfielder", games:190, state:"VIC", draftyear:2012, bio:"Bulldogs vice-captain and consistent performer since their 2016 flag." },
+  { name:"Aaron Naughton", wiki:"Aaron_Naughton", team:"Western Bulldogs", pos:"Forward", games:120, state:"WA", draftyear:2017, bio:"Contested marking forward who won the 2021 mark of the year." },
+  // Brisbane Lions
+  { name:"Lachie Neale", wiki:"Lachie_Neale", team:"Brisbane Lions", pos:"Midfielder", games:240, state:"WA", draftyear:2010, bio:"2020 Brownlow medallist, recruited from Fremantle and a Lions powerhouse." },
+  { name:"Charlie Cameron", wiki:"Charlie_Cameron_(footballer)", team:"Brisbane Lions", pos:"Forward", games:195, state:"QLD", draftyear:2013, bio:"Electric small forward and acrobatic goalkicker for the Lions." },
+  { name:"Dayne Zorko", wiki:"Dayne_Zorko", team:"Brisbane Lions", pos:"Midfielder", games:270, state:"QLD", draftyear:2010, bio:"Zippy midfielder and long-serving Lions captain, elite ball user." },
+  { name:"Harris Andrews", wiki:"Harris_Andrews", team:"Brisbane Lions", pos:"Defender", games:155, state:"QLD", draftyear:2014, bio:"Queensland's best key defender and multiple All-Australian selection." },
+  { name:"Joe Daniher", wiki:"Joe_Daniher", team:"Brisbane Lions", pos:"Forward", games:150, state:"VIC", draftyear:2013, bio:"Tall forward who overcame injury heartbreak to thrive after leaving Essendon." },
+  // Melbourne
+  { name:"Max Gawn", wiki:"Max_Gawn", team:"Melbourne Demons", pos:"Ruck", games:230, state:"VIC", draftyear:2009, bio:"Melbourne captain and the game's premier ruckman through the 2010s-2020s." },
+  { name:"Clayton Oliver", wiki:"Clayton_Oliver", team:"Melbourne Demons", pos:"Midfielder", games:170, state:"VIC", draftyear:2015, bio:"Powerful contested ball beast, key to Melbourne's 2021 premiership." },
+  { name:"Christian Petracca", wiki:"Christian_Petracca", team:"Melbourne Demons", pos:"Midfielder", games:165, state:"VIC", draftyear:2015, bio:"Electrifying midfielder who was runner-up in the 2021 Brownlow Medal." },
+  { name:"Jake Lever", wiki:"Jake_Lever", team:"Melbourne Demons", pos:"Defender", games:155, state:"SA", draftyear:2013, bio:"Recruited from Adelaide, became one of the best intercept defenders." },
+  { name:"Angus Brayshaw", wiki:"Angus_Brayshaw", team:"Melbourne Demons", pos:"Midfielder", games:160, state:"VIC", draftyear:2014, bio:"Reliable two-way midfielder for Melbourne, son of Mark Brayshaw." },
+  // Sydney Swans
+  { name:"Lance Franklin", wiki:"Lance_Franklin", team:"Sydney Swans", pos:"Forward", games:374, state:"WA", draftyear:2004, bio:"One of AFL's greatest-ever forwards, first to kick 1000 goals in 20 years." },
+  { name:"Errol Gulden", wiki:"Errol_Gulden", team:"Sydney Swans", pos:"Midfielder", games:80, state:"NSW", draftyear:2020, bio:"Won the 2021 Rising Star award and is Sydney's next superstar." },
+  { name:"Josh Kennedy", wiki:"Josh_Kennedy_(Sydney_Swans_footballer)", team:"Sydney Swans", pos:"Midfielder", games:295, state:"VIC", draftyear:2009, bio:"Veteran Sydney co-captain and excellent contested ball player." },
+  { name:"Isaac Heeney", wiki:"Isaac_Heeney", team:"Sydney Swans", pos:"Forward", games:170, state:"NSW", draftyear:2014, bio:"Exciting forward-midfielder who has become a consistent All-Australian." },
+  { name:"Dane Rampe", wiki:"Dane_Rampe", team:"Sydney Swans", pos:"Defender", games:215, state:"NSW", draftyear:2011, bio:"Swans co-captain and one of the game's best small defenders." },
+  // GWS Giants
+  { name:"Toby Greene", wiki:"Toby_Greene", team:"GWS Giants", pos:"Forward", games:190, state:"NSW", draftyear:2011, bio:"Mercurial small forward and GWS captain, brilliant but controversial." },
+  { name:"Lachie Whitfield", wiki:"Lachie_Whitfield", team:"GWS Giants", pos:"Midfielder", games:180, state:"VIC", draftyear:2012, bio:"No.1 draft pick who became an exquisite half-back flanker for the Giants." },
+  { name:"Josh Kelly", wiki:"Josh_Kelly_(footballer)", team:"GWS Giants", pos:"Midfielder", games:175, state:"NSW", draftyear:2014, bio:"Classy ball user and important midfielder through the Giants' rise." },
+  { name:"Stephen Coniglio", wiki:"Stephen_Coniglio", team:"GWS Giants", pos:"Midfielder", games:185, state:"WA", draftyear:2011, bio:"Long-serving Giants captain and consistent inside midfielder." },
+  // Adelaide Crows
+  { name:"Taylor Walker", wiki:"Taylor_Walker", team:"Adelaide Crows", pos:"Forward", games:265, state:"SA", draftyear:2007, bio:"Crows captain and leading goalkicker, key to Adelaide's 2017 flag." },
+  { name:"Rory Sloane", wiki:"Rory_Sloane", team:"Adelaide Crows", pos:"Midfielder", games:270, state:"VIC", draftyear:2008, bio:"Tough inside midfielder and former Crows co-captain, four-time B&F." },
+  { name:"Matt Crouch", wiki:"Matt_Crouch", team:"Adelaide Crows", pos:"Midfielder", games:165, state:"SA", draftyear:2013, bio:"Silky ball user who became a key Crows midfielder." },
+  { name:"Ben Keays", wiki:"Ben_Keays", team:"Adelaide Crows", pos:"Midfielder", games:100, state:"QLD", draftyear:2016, bio:"Recruited from Brisbane, developed into one of Adelaide's best mids." },
+  // Port Adelaide
+  { name:"Robbie Gray", wiki:"Robbie_Gray_(footballer)", team:"Port Adelaide Power", pos:"Forward", games:260, state:"SA", draftyear:2006, bio:"One of the most exciting players of his generation, a Port Adelaide great." },
+  { name:"Travis Boak", wiki:"Travis_Boak", team:"Port Adelaide Power", pos:"Midfielder", games:310, state:"SA", draftyear:2007, bio:"Port Adelaide captain and stalwart, three-time club best-and-fairest." },
+  { name:"Ollie Wines", wiki:"Ollie_Wines", team:"Port Adelaide Power", pos:"Midfielder", games:185, state:"SA", draftyear:2012, bio:"Won the 2021 Brownlow Medal in dominant fashion, elite contested mid." },
+  { name:"Charlie Dixon", wiki:"Charlie_Dixon_(footballer)", team:"Port Adelaide Power", pos:"Forward", games:175, state:"QLD", draftyear:2012, bio:"Towering key forward recruited from Gold Coast, Port's main target." },
+  { name:"Zak Butters", wiki:"Zak_Butters", team:"Port Adelaide Power", pos:"Midfielder", games:90, state:"VIC", draftyear:2019, bio:"Exciting young midfielder tipped to be one of the game's next big stars." },
+  // Essendon
+  { name:"Dyson Heppell", wiki:"Dyson_Heppell", team:"Essendon Bombers", pos:"Midfielder", games:200, state:"VIC", draftyear:2010, bio:"Former Bombers captain who led the club through their turbulent period." },
+  { name:"Zach Merrett", wiki:"Zach_Merrett", team:"Essendon Bombers", pos:"Midfielder", games:198, state:"VIC", draftyear:2014, bio:"Consistent ball-winner and multiple Essendon best-and-fairest winner." },
+  { name:"Andrew McGrath", wiki:"Andrew_McGrath", team:"Essendon Bombers", pos:"Midfielder", games:115, state:"VIC", draftyear:2016, bio:"No.1 pick in 2016 who developed into Essendon's captain and premier mid." },
+  { name:"David Zaharakis", wiki:"David_Zaharakis", team:"Essendon Bombers", pos:"Midfielder", games:215, state:"VIC", draftyear:2008, bio:"Graceful midfielder and five-time Essendon best-and-fairest, now retired." },
+  // Hawthorn
+  { name:"Cyril Rioli", wiki:"Cyril_Rioli", team:"Hawthorn Hawks", pos:"Forward", games:189, state:"NT", draftyear:2007, bio:"Brilliant small forward who shocked football retiring young, four-time premier." },
+  { name:"Sam Mitchell", wiki:"Sam_Mitchell_(footballer)", team:"Hawthorn Hawks", pos:"Midfielder", games:340, state:"WA", draftyear:2001, bio:"Three-time Hawthorn premiership player and Brownlow medallist, now Hawks coach." },
+  { name:"Jarryd Roughead", wiki:"Jarryd_Roughead", team:"Hawthorn Hawks", pos:"Forward", games:270, state:"VIC", draftyear:2004, bio:"Hawthorn great who overcame melanoma, four-time premiership player." },
+  { name:"Luke Breust", wiki:"Luke_Breust", team:"Hawthorn Hawks", pos:"Forward", games:245, state:"SA", draftyear:2010, bio:"Reliable small forward and four-time premiership Hawk." },
+  { name:"James Sicily", wiki:"James_Sicily", team:"Hawthorn Hawks", pos:"Defender", games:145, state:"VIC", draftyear:2014, bio:"Flamboyant key defender and Hawthorn captain, known for intercept marking." },
+  // Carlton
+  { name:"Sam Walsh", wiki:"Sam_Walsh_(footballer)", team:"Carlton Blues", pos:"Midfielder", games:120, state:"VIC", draftyear:2018, bio:"No.1 pick in 2018 and Carlton's best player, elite ball user and leader." },
+  { name:"Patrick Cripps", wiki:"Patrick_Cripps", team:"Carlton Blues", pos:"Midfielder", games:215, state:"WA", draftyear:2013, bio:"Carlton captain and 2022 Brownlow medallist, powerful contested ball player." },
+  { name:"Charlie Curnow", wiki:"Charlie_Curnow", team:"Carlton Blues", pos:"Forward", games:130, state:"VIC", draftyear:2015, bio:"Electrifying key forward who battled injury before winning the 2023 Coleman." },
+  { name:"Harry McKay", wiki:"Harry_McKay_(footballer)", team:"Carlton Blues", pos:"Forward", games:100, state:"VIC", draftyear:2016, bio:"Coleman Medal winner who forms a feared partnership with Curnow." },
+  // St Kilda
+  { name:"Nick Riewoldt", wiki:"Nick_Riewoldt", team:"St Kilda Saints", pos:"Forward", games:336, state:"TAS", draftyear:2001, bio:"St Kilda all-time leading goalkicker and captain, one of the game's greats." },
+  { name:"Jack Steele", wiki:"Jack_Steele_(footballer)", team:"St Kilda Saints", pos:"Midfielder", games:145, state:"VIC", draftyear:2015, bio:"Recruited from GWS, developed into one of the best tacklers in the game." },
+  { name:"Max King", wiki:"Max_King", team:"St Kilda Saints", pos:"Forward", games:85, state:"VIC", draftyear:2018, bio:"Highly touted key forward developing into a genuine goalkicking weapon." },
+  // Fremantle
+  { name:"Nat Fyfe", wiki:"Nat_Fyfe", team:"Fremantle Dockers", pos:"Midfielder", games:195, state:"SA", draftyear:2009, bio:"Two-time Brownlow medallist and Fremantle captain, elite physical specimen." },
+  { name:"David Mundy", wiki:"David_Mundy", team:"Fremantle Dockers", pos:"Midfielder", games:378, state:"WA", draftyear:2004, bio:"Fremantle iron man who played 378 games across 19 seasons, now retired." },
+  { name:"Andrew Brayshaw", wiki:"Andrew_Brayshaw", team:"Fremantle Dockers", pos:"Midfielder", games:135, state:"VIC", draftyear:2016, bio:"Younger brother of Angus, Fremantle's captain and best player." },
+  { name:"Caleb Serong", wiki:"Caleb_Serong", team:"Fremantle Dockers", pos:"Midfielder", games:90, state:"VIC", draftyear:2019, bio:"Won the 2020 Rising Star and developed into a Brownlow Medal contender." },
+  { name:"Michael Walters", wiki:"Michael_Walters", team:"Fremantle Dockers", pos:"Forward", games:215, state:"WA", draftyear:2010, bio:"Dangerous small forward and multiple Fremantle best-and-fairest winner." },
+  // West Coast
+  { name:"Andrew Gaff", wiki:"Andrew_Gaff", team:"West Coast Eagles", pos:"Midfielder", games:250, state:"WA", draftyear:2010, bio:"West Coast's best distributor by foot, key to their 2018 flag." },
+  { name:"Jeremy McGovern", wiki:"Jeremy_McGovern", team:"West Coast Eagles", pos:"Defender", games:185, state:"WA", draftyear:2012, bio:"West Coast's premier key defender and 2018 premiership player." },
+  { name:"Nic Naitanui", wiki:"Nic_Naitanui", team:"West Coast Eagles", pos:"Ruck", games:185, state:"WA", draftyear:2008, bio:"Spectacular athlete and elite ruckman, one of the most athletic ever." },
+  { name:"Dom Sheed", wiki:"Dom_Sheed", team:"West Coast Eagles", pos:"Midfielder", games:150, state:"WA", draftyear:2014, bio:"Kicked the premiership-winning goal in the 2018 grand final." },
+  // North Melbourne
+  { name:"Brent Harvey", wiki:"Brent_Harvey", team:"North Melbourne", pos:"Forward", games:432, state:"VIC", draftyear:1995, bio:"The all-time AFL games record holder with 432 games, North Melbourne legend." },
+  { name:"Shaun Higgins", wiki:"Shaun_Higgins", team:"North Melbourne", pos:"Midfielder", games:270, state:"VIC", draftyear:2006, bio:"Silky ball user and North co-captain, also played for Geelong." },
+  { name:"Jack Ziebell", wiki:"Jack_Ziebell", team:"North Melbourne", pos:"Midfielder", games:250, state:"VIC", draftyear:2008, bio:"Long-serving North Melbourne captain known for toughness and leadership." },
+  // Gold Coast
+  { name:"Touk Miller", wiki:"Touk_Miller", team:"Gold Coast Suns", pos:"Midfielder", games:145, state:"NSW", draftyear:2016, bio:"Gold Coast captain and tireless ball-winner, multiple Suns B&F winner." },
+  { name:"Matt Rowell", wiki:"Matt_Rowell", team:"Gold Coast Suns", pos:"Midfielder", games:75, state:"QLD", draftyear:2019, bio:"No.1 pick in 2019, won the Rising Star before injuries hurt his early career." },
+  { name:"Noah Anderson", wiki:"Noah_Anderson_(footballer)", team:"Gold Coast Suns", pos:"Midfielder", games:75, state:"VIC", draftyear:2019, bio:"Picked alongside Matt Rowell at pick 2, an elite ball-user developing rapidly." },
+  { name:"Ben King", wiki:"Ben_King_(footballer)", team:"Gold Coast Suns", pos:"Forward", games:80, state:"VIC", draftyear:2018, bio:"Twin brother of Max King, key forward showing strong goalkicking ability." },
+];
+
+const photoCache = {};
+
+async function fetchPhoto(wikiTitle) {
+  if (photoCache[wikiTitle] !== undefined) return photoCache[wikiTitle];
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(wikiTitle)}&prop=pageimages&pithumbsize=300&format=json&piprop=thumbnail&origin=*`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const pages = data.query.pages;
+    const page = Object.values(pages)[0];
+    const src = page?.thumbnail?.source || null;
+    photoCache[wikiTitle] = src;
+    return src;
+  } catch(e) {
+    photoCache[wikiTitle] = null;
+    return null;
+  }
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+
+function jerseyMini(c1,c2,c3,size=64) {
+  const h = Math.round(size*1.1);
+  return `<svg width="${size}" height="${h}" viewBox="0 0 100 110" xmlns="http://www.w3.org/2000/svg">
+    <defs><clipPath id="jc"><path d="M30,8 L5,30 L18,38 L18,100 L82,100 L82,38 L95,30 L70,8 Q60,2 50,2 Q40,2 30,8Z"/></clipPath></defs>
+    <path d="M30,8 L5,30 L18,38 L18,100 L82,100 L82,38 L95,30 L70,8 Q60,2 50,2 Q40,2 30,8Z" fill="${c1}"/>
+    <rect x="18" y="38" width="64" height="22" fill="${c2}" clip-path="url(#jc)"/>
+    <path d="M18,38 L18,100 L30,100 L30,38Z" fill="${c3}" clip-path="url(#jc)"/>
+    <path d="M70,38 L70,100 L82,100 L82,38Z" fill="${c3}" clip-path="url(#jc)"/>
+    <path d="M30,8 L5,30 L18,38 L18,100 L82,100 L82,38 L95,30 L70,8 Q60,2 50,2 Q40,2 30,8Z" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1.5"/>
+    <text x="50" y="80" text-anchor="middle" font-size="18" font-weight="700" fill="${c2}" opacity="0.8" font-family="sans-serif">?</text>
+  </svg>`;
+}
+
+function colourStrip(team) {
+  const t = TEAMS[team]||{c1:"#444",c2:"#666",c3:"#888"};
+  return `<div class="colour-strip"><span style="background:${t.c1}"></span><span style="background:${t.c2}"></span><span style="background:${t.c3}"></span></div>`;
+}
+
+let score=0, streak=0, roundNum=0, answered=false, queue=[], difficulty='easy', roundHistory=[];
+const TOTAL=10;
+
+function startGame(diff) {
+  difficulty = diff;
+  document.getElementById("diff-screen").style.display = "none";
+  document.getElementById("app-header").style.display = "block";
+  document.getElementById("score-bar").style.display = "flex";
+  document.getElementById("main").style.display = "block";
+  const badge = document.getElementById("diff-badge");
+  badge.textContent = diff === 'easy' ? 'Easy' : 'Hard';
+  badge.className = `diff-badge ${diff}`;
+  score=0; streak=0; roundNum=0; roundHistory=[];
+  document.getElementById("score").textContent="0";
+  document.getElementById("streak").textContent="0";
+  buildQueue();
+  startRound();
+}
+
+function buildQueue() {
+  queue = shuffle([...PLAYERS]).slice(0, TOTAL);
+}
+
+function getWrongs(correct) {
+  const count = difficulty === 'hard' ? 5 : 3;
+  return shuffle(PLAYERS.filter(p=>p.name!==correct.name)).slice(0, count);
+}
+
+async function startRound() {
+  if (roundNum >= TOTAL) { showGameOver(); return; }
+  answered = false;
+  const player = queue[roundNum];
+  const tc = TEAMS[player.team]||{c1:"#555",c2:"#aaa",c3:"#777"};
+  const opts = shuffle([player, ...getWrongs(player)]);
+  const isPhotoRound = roundNum % 2 === 0;
+  const optCols = difficulty === 'hard' ? 'grid-template-columns:1fr 1fr 1fr' : 'grid-template-columns:1fr 1fr';
+
+  document.getElementById("round-num").textContent = `${roundNum+1}/${TOTAL}`;
+
+  const optsHTML = opts.map(p => {
+    const sn = p.name.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+    const cn = player.name.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+    return `<button class="opt-btn" onclick="guess('${sn}','${cn}',this)">${p.name}</button>`;
+  }).join("");
+
+  const clubClue = difficulty === 'hard'
+    ? `<div class="clue team-clue" style="border-left-color:${tc.c1}"><div class="clue-label">Club</div><div class="clue-val hidden">???</div></div>`
+    : `<div class="clue team-clue" style="border-left-color:${tc.c1}"><div class="clue-label">Club</div><div class="clue-val">${player.team}</div></div>`;
+
+  const stateClue = difficulty === 'hard' ? '' :
+    `<div class="clue"><div class="clue-label">Home state</div><div class="clue-val">${player.state}</div></div>`;
+
+  const cluesHTML = `
+    <div class="clues">
+      ${clubClue}
+      <div class="clue"><div class="clue-label">Position</div><div class="clue-val">${player.pos}</div></div>
+      ${stateClue}
+      <div class="clue"><div class="clue-label">Career games</div><div class="clue-val">${player.games}</div></div>
+    </div>`;
+
+  if (isPhotoRound) {
+    document.getElementById("main").innerHTML = `
+      <div class="round-badge">📷 Photo round</div>
+      <div class="card">
+        ${colourStrip(player.team)}
+        <div class="player-visual"><div class="photo-wrap" id="photo-area"><span class="photo-loading">Loading…</span></div></div>
+        ${cluesHTML}
+      </div>
+      <div class="options" style="${optCols}">${optsHTML}</div>
+      <div class="result-msg" id="result-msg"></div>
+      <div id="stats-area"></div>
+      <div id="next-area"></div>`;
+
+    fetchPhoto(player.wiki).then(src => {
+      const area = document.getElementById("photo-area");
+      if (!area) return;
+      if (src) {
+        area.innerHTML = `<img src="${src}" alt="${player.name}" onerror="this.parentElement.innerHTML='<div class=\\'photo-fallback\\'>${jerseyMini(tc.c1,tc.c2,tc.c3,60).replace(/"/g,"'")}<span>No photo</span></div>'">`;
+      } else {
+        area.innerHTML = `<div class="photo-fallback">${jerseyMini(tc.c1,tc.c2,tc.c3,60)}<span>No photo</span></div>`;
+      }
+    });
+  } else {
+    document.getElementById("main").innerHTML = `
+      <div class="round-badge">🧩 Clues round</div>
+      <div class="card">
+        ${colourStrip(player.team)}
+        <div class="player-visual">${jerseyMini(tc.c1,tc.c2,tc.c3,72)}</div>
+        ${cluesHTML}
+      </div>
+      <div class="options" style="${optCols}">${optsHTML}</div>
+      <div class="result-msg" id="result-msg"></div>
+      <div id="stats-area"></div>
+      <div id="next-area"></div>`;
+  }
+}
+
+function showPlayerStats(player, isCorrect) {
+  const statsArea = document.getElementById("stats-area");
+  if (!statsArea) return;
+  statsArea.innerHTML = `
+    <div class="stats-panel">
+      <div class="stats-panel-title">📊 ${player.name}</div>
+      <div class="stats-grid">
+        <div class="stat-item"><div class="stat-label">Club</div><div class="stat-val" style="font-size:12px;line-height:1.2">${player.team}</div></div>
+        <div class="stat-item"><div class="stat-label">Position</div><div class="stat-val">${player.pos}</div></div>
+        <div class="stat-item"><div class="stat-label">State</div><div class="stat-val">${player.state}</div></div>
+        <div class="stat-item"><div class="stat-label">Games</div><div class="stat-val highlight">${player.games}</div></div>
+        <div class="stat-item"><div class="stat-label">Draft yr</div><div class="stat-val">${player.draftyear}</div></div>
+        <div class="stat-item"><div class="stat-label">Result</div><div class="stat-val" style="color:${isCorrect?'var(--green)':'var(--red)'}">${isCorrect?'✓ Got it':'✗ Missed'}</div></div>
+      </div>
+      <div class="stat-bio">${player.bio}</div>
+    </div>`;
+}
+
+function guess(chosen, correct, btn) {
+  if (answered) return;
+  answered = true;
+  const isCorrect = chosen === correct;
+  const player = queue[roundNum];
+
+  document.querySelectorAll(".opt-btn").forEach(b => {
+    b.disabled = true;
+    if (b.textContent.trim() === correct) b.classList.add("correct");
+  });
+  if (!isCorrect) btn.classList.add("wrong");
+
+  const pts = isCorrect ? (difficulty === 'hard' ? 15 : 10) : 0;
+
+  const msg = document.getElementById("result-msg");
+  if (isCorrect) {
+    score += pts; streak++;
+    msg.className = "result-msg correct";
+    msg.textContent = streak > 1 ? `🔥 Correct! ${streak} in a row (+${pts})` : `✓ Correct! (+${pts})`;
+  } else {
+    streak = 0;
+    msg.className = "result-msg wrong";
+    msg.textContent = `✗ It was ${correct}`;
+  }
+
+  roundHistory.push({ player, isCorrect, pts });
+  document.getElementById("score").textContent = score;
+  document.getElementById("streak").textContent = streak;
+  showPlayerStats(player, isCorrect);
+
+  const label = roundNum < TOTAL-1 ? "NEXT PLAYER →" : "SEE RESULTS →";
+  document.getElementById("next-area").innerHTML = `<button class="next-btn" onclick="nextRound()">${label}</button>`;
+}
+
+function nextRound() { roundNum++; startRound(); }
+
+function showGameOver() {
+  const maxScore = TOTAL * (difficulty === 'hard' ? 15 : 10);
+  const pct = Math.round((score / maxScore) * 100);
+  const trophy = pct >= 80 ? "🏆" : pct >= 50 ? "⭐" : "🦘";
+  const msg = pct >= 80 ? "Footy genius!" : pct >= 50 ? "Solid effort!" : "Better luck next time!";
+
+  const historyHTML = roundHistory.map(r => `
+    <div class="history-row">
+      <div class="history-dot ${r.isCorrect?'correct':'wrong'}"></div>
+      <div style="flex:1">
+        <div class="history-name">${r.player.name}</div>
+        <div class="history-team">${r.player.team} · ${r.player.pos}</div>
+      </div>
+      <div class="history-pts">${r.isCorrect?`+${r.pts}`:'0'}</div>
+    </div>`).join("");
+
+  document.getElementById("main").innerHTML = `
+    <div class="gameover">
+      <div class="trophy">${trophy}</div>
+      <h2>${msg}</h2>
+      <div class="final-score">${score}<span style="font-size:18px;color:var(--muted)">/${maxScore}</span></div>
+      <p>${pct}% correct · ${difficulty==='hard'?'Hard':'Easy'} mode · ${TOTAL} rounds</p>
+      <div class="gameover-btns">
+        <button class="share-btn" onclick="shareScore()">📋 Share Score</button>
+        <button class="restart-btn" onclick="restartGame()">▶ Play Again</button>
+        <button class="change-diff-btn" onclick="changeDifficulty()">⚙ Change Difficulty</button>
+      </div>
+    </div>
+    <div class="round-history">
+      <div class="history-title">Round by round</div>
+      ${historyHTML}
+    </div>`;
+}
+
+function shareScore() {
+  const maxScore = TOTAL * (difficulty === 'hard' ? 15 : 10);
+  const pct = Math.round((score / maxScore) * 100);
+  const dots = roundHistory.map(r => r.isCorrect ? '🟢' : '🔴').join('');
+  const text = `🏉 AFL Player Guess\n${difficulty==='hard'?'🔴 Hard':'🟢 Easy'} Mode\nScore: ${score}/${maxScore} (${pct}%)\n${dots}`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => showToast('📋 Copied!'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+    document.body.removeChild(ta); showToast('📋 Copied!');
+  }
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function restartGame() {
+  score=0; streak=0; roundNum=0; roundHistory=[];
+  document.getElementById("score").textContent="0";
+  document.getElementById("streak").textContent="0";
+  buildQueue();
+  startRound();
+}
+
+function changeDifficulty() {
+  score=0; streak=0; roundNum=0; roundHistory=[];
+  document.getElementById("app-header").style.display="none";
+  document.getElementById("score-bar").style.display="none";
+  document.getElementById("main").style.display="none";
+  document.getElementById("diff-screen").style.display="flex";
+}
+</script>
+</body>
+</html>
